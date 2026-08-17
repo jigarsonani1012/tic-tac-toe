@@ -6,15 +6,212 @@
   <title>TIC-TAC-TOE</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="theme-dark">
+<body class="theme-cyber">
+
 <div id="app">
-  <div id="splash" class="screen">
-    <div class="brandmark">
-      <div class="brand-title">TIC-TAC-TOE</div>
-      <div class="brand-sub">The Classic Game</div>
-    </div>
-    <div class="loader-track"><div class="loader-fill" id="loader-fill"></div></div>
+
+<!-- ==================================================
+     1. SPLASH SCREEN
+     ================================================== -->
+<div id="splash" class="screen">
+  <div class="brandmark" style="flex-direction: column; gap: 2px; text-align: center;">
+    <div class="brand-title">TIC-TAC-TOE</div>
+    <div class="brand-sub" style="margin-top: 0;">The Classic Game</div>
   </div>
+  <div class="loader-track"><div class="loader-fill" id="loader-fill"></div></div>
+  <div class="loader-label" id="loader-label">Loading engine…</div>
+</div>
+
+<!-- ==================================================
+     2. MAIN MENU
+     ================================================== -->
+<div id="main-menu" class="screen hidden">
+  <div class="menu-stack">
+    <div class="brandmark" style="flex-direction: column; gap: 2px; text-align: center;">
+      <div class="brand-title">TIC-TAC-TOE</div>
+      <div class="brand-sub" style="margin-top: 0;">The Classic Game</div>
+    </div>
+    <div class="panel menu-btn-list" role="menu" aria-label="Main menu">
+      <button class="btn btn-primary" id="btn-new-game">New Game</button>
+      <button class="btn" id="btn-continue" style="display:none;">Continue</button>
+      <button class="btn" id="btn-settings">Settings</button>
+      <button class="btn" id="btn-stats">Statistics</button>
+      <button class="btn" id="btn-how-to-play">How to Play</button>
+    </div>
+  </div>
+</div>
+
+<!-- HOW TO PLAY SCREEN -->
+<div id="how-to-play-screen" class="screen hidden screen-scroll">
+  <div class="menu-stack" style="max-width: 420px;">
+    <div class="eyebrow">How to Play</div>
+    
+    <div class="panel htp-main-panel">
+      <!-- Section 1: Objective -->
+      <div class="htp-section">
+        <div class="htp-sec-header">
+          <svg viewBox="0 0 24 24" class="htp-sec-icon" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>
+          </svg>
+          <span class="htp-sec-title">The Goal</span>
+        </div>
+        <p class="htp-desc">Take turns placing marks. Align <strong>3 in a row</strong> horizontally, vertically, or diagonally before your opponent does.</p>
+        
+        <div class="htp-win-samples">
+          <div class="htp-win-pill">
+            <span class="htp-win-dots">● ● ●</span>
+            <span>Horizontal</span>
+          </div>
+          <div class="htp-win-pill">
+            <span class="htp-win-dots" style="line-height:1;">●<br>●<br>●</span>
+            <span>Vertical</span>
+          </div>
+          <div class="htp-win-pill">
+            <span class="htp-win-dots" style="line-height:1; letter-spacing:4px;">●··<br>·●·<br>··●</span>
+            <span>Diagonal</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="htp-divider"></div>
+
+      <!-- Section 2: 3D Board Controls -->
+      <div class="htp-section">
+        <div class="htp-sec-header">
+          <svg viewBox="0 0 24 24" class="htp-sec-icon" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>
+          </svg>
+          <span class="htp-sec-title">3D Board Controls</span>
+        </div>
+        
+        <div class="htp-gestures-grid">
+          <div class="htp-gesture-item">
+            <div class="htp-gesture-badge">Rotate</div>
+            <div class="htp-gesture-txt">Drag with 1 finger or mouse</div>
+          </div>
+          <div class="htp-gesture-item">
+            <div class="htp-gesture-badge">Zoom</div>
+            <div class="htp-gesture-txt">Pinch or scroll mouse wheel</div>
+          </div>
+          <div class="htp-gesture-item">
+            <div class="htp-gesture-badge">Reset View</div>
+            <div class="htp-gesture-txt">Double-tap anywhere on board</div>
+          </div>
+          <div class="htp-gesture-item">
+            <div class="htp-gesture-badge">Auto-Spin</div>
+            <div class="htp-gesture-txt">Glides smoothly after 3s idle</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="htp-divider"></div>
+
+      <!-- Section 3: Modes -->
+      <div class="htp-section">
+        <div class="htp-sec-header">
+          <svg viewBox="0 0 24 24" class="htp-sec-icon" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          <span class="htp-sec-title">Game Modes</span>
+        </div>
+        <div class="htp-modes-row">
+          <div class="htp-mode-pill">
+            <strong>Local 2P</strong>
+            <span>Pass &amp; play</span>
+          </div>
+          <div class="htp-mode-pill">
+            <strong>Vs Computer</strong>
+            <span>4 difficulties</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="back-row" style="justify-content: center; margin-top: 14px;">
+      <button class="btn btn-primary" id="htp-back" style="width: auto; padding: 11px 48px;">Got It!</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODE SELECT -->
+<div id="mode-screen" class="screen hidden">
+  <div class="menu-stack">
+    <div id="opponent-section" style="width:100%; display:flex; flex-direction:column; align-items:center;">
+      <div class="eyebrow" style="margin-bottom:12px;">Choose opponent</div>
+      <div class="panel menu-btn-list">
+        <button class="btn" id="mode-local">
+          Local Multiplayer
+        </button>
+        <button class="btn" id="mode-computer">
+          Vs Computer
+        </button>
+      </div>
+    </div>
+    <div class="panel menu-btn-list hidden" id="difficulty-panel">
+      <div class="eyebrow" style="margin-bottom:2px;">Difficulty</div>
+      <div class="option-grid cols-3" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
+        <button class="btn diff-btn btn-primary" data-diff="easy">Easy</button>
+        <button class="btn diff-btn" data-diff="medium">Medium</button>
+        <button class="btn diff-btn" data-diff="hard">Hard</button>
+      </div>
+      <div style="text-align:center; margin-top:8px;">
+        <button class="btn diff-btn" data-diff="impossible" style="width:70%; margin:0 auto; border-color:rgba(239,68,68,0.4);">Impossible 💀</button>
+      </div>
+      <div class="eyebrow" style="margin-top:12px; margin-bottom:2px;">Play As</div>
+      <div class="option-grid cols-2">
+        <button class="btn side-btn btn-primary" data-side="X">X</button>
+        <button class="btn side-btn" data-side="O">O</button>
+      </div>
+      <button class="btn btn-primary" id="btn-start-ai" style="margin-top:12px;">Start</button>
+    </div>
+    <div class="panel menu-btn-list hidden" id="local-names-panel">
+      <div class="eyebrow" style="margin-bottom:6px;">Player Names</div>
+      <div style="display:flex; flex-direction:column; gap:10px; width:100%; margin-bottom:4px;">
+        <div class="floating-group">
+          <input type="text" id="name-x" class="name-input" placeholder=" " maxlength="10" autocomplete="off">
+          <label for="name-x" class="floating-label">Player X Name</label>
+        </div>
+        <div class="floating-group">
+          <input type="text" id="name-o" class="name-input" placeholder=" " maxlength="10" autocomplete="off">
+          <label for="name-o" class="floating-label">Player O Name</label>
+        </div>
+        <div id="name-error" style="color: var(--danger); font-size: 12px; font-weight: 600; text-align: center; margin-top: 2px; display: none;">Please enter 2 to 10 characters.</div>
+      </div>
+      <button class="btn btn-primary" id="btn-start-local" style="margin-top:6px;">Start</button>
+    </div>
+    <div class="back-row" style="justify-content: center;">
+      <button class="btn btn-ghost" id="mode-back" style="width: auto; padding: 11px 36px;">Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================================================
+     3. SETTINGS
+     ================================================== -->
+<div id="settings-screen" class="screen hidden screen-scroll">
+  <div class="menu-stack">
+    <div class="eyebrow">Settings</div>
+    <div class="panel">
+      <div class="eyebrow" style="text-align:left;">Theme</div>
+      <div class="option-grid" id="theme-grid" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:8px;"></div>
+    <div id="custom-theme-edit-row" style="margin-top:10px;">
+      <button class="btn btn-small" id="btn-open-custom-modal" style="width:100%; display:flex; align-items:center; justify-content:center; gap:6px;">
+        <svg viewBox="0 0 24 24" style="width:16px; height:16px; stroke:currentColor; stroke-width:2; fill:none; stroke-linecap:round; stroke-linejoin:round;"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg> <span>Customize Colors</span>
+      </button>
+    </div>
+    </div>
+    <div class="panel">
+      <div class="toggle-row" id="row-sound">
+        <div><div class="label">Sound Effects</div><div class="desc">Procedural clicks &amp; chimes</div></div>
+        <div class="switch" id="switch-sound"></div>
+      </div>
+      <div class="toggle-row" id="row-voice">
+        <div><div class="label">Voice Announcements</div><div class="desc">Speak turns &amp; results</div></div>
+        <div class="switch" id="switch-voice"></div>
+      </div>
+      <div class="toggle-row" id="row-vibration">
+    
 </div>
 <script src="script.js"></script>
 </body>
