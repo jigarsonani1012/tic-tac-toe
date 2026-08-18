@@ -458,5 +458,377 @@ var arcadeStampMesh = null;
 var isDragging = false, dragLastX = 0, dragLastY = 0, dragDeltaTotal = 0;
 var boardRotY = 0, boardRotX = 0, boardVelY = 0, boardVelX = 0;
 /* zoom state */
-var zoomCurr
+var zoomCurrent = 1.0, zoomTarget = 1.0;
+var pinchIds = [], pinchLastDist = 0;
+/* auto-spin idle state */
+var lastInteractTime = 0;        /* ms – updated on every user interaction   */
+var AUTO_SPIN_DELAY  = 3000;     /* ms of idle before spin starts             */
+var AUTO_SPIN_SPEED  = 0.28;     /* rad/s cruising speed                      */
+var autoSpinBlend    = 0;        /* 0 = off, 1 = full speed (smooth ramp)     */
+/* double-tap reset */
+var lastTapTime  = 0;            /* ms of last short tap                      */
+var DBL_TAP_MS   = 350;          /* max gap between two taps to count as dbl  */
+var viewReset    = false;        /* true while animating back to default view  */
+var viewResetTargetY = 0;        /* nearest clean Y angle to snap to          */
+var resizeObserver;
+var perfLastCheck = 0, perfFrames = 0, lowPerfMode = false;
+var hoveredIndex = -1;
+
+function initScene(){
+  canvas = document.getElementById('three-canvas');
+  container = document.getElementById('canvas-container');
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+  renderer = new THREE.WebGLRenderer({ canvas:canvas, antialias:true, alpha:true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+  raycaster = new THREE.Raycaster();
+  clock = new THREE.Clock();
+
+  ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+  scene.add(ambientLight);
+  keyLight = new THREE.DirectionalLight(0xffffff, 0.9);
+  keyLight.position.set(3, 6, 4);
+  scene.add(keyLight);
+  accentLight = new THREE.PointLight(0xffffff, 1.4, 20);
+  accentLight.position.set(0, 3, 0);
+  scene.add(accentLight);
+
+  var count = 95;
+  var gGeo = new THREE.BufferGeometry();
+  var gPos = new Float32Array(count * 3);
+  for(var i=0; i<count*3; i+=3){
+    gPos[i] = (Math.random() - 0.5) * 20;
+    gPos[i+1] = (Math.random() - 0.5) * 12 + 2;
+    gPos[i+2] = (Math.random() - 0.5) * 20;
+  }
+  gGeo.setAttribute('position', new THREE.BufferAttribute(gPos, 3));
+  var gMat = new THREE.PointsMaterial({ color: 0x00f0ff, size: 0.08, transparent: true, opacity: 0.5 });
+  ambientParticles = new THREE.Points(gGeo, gMat);
+  scene.add(ambientParticles);
+
+  buildBoard();
+  hoverGhostGroup = new THREE.Group();
+  if(boardGroup) boardGroup.add(hoverGhostGroup);
+  positionCameraDefault();
+
+  resizeObserver = new ResizeObserver(function(){ onResize(); });
+  resizeObserver.observe(container);
+  onResize();
+
+  canvas.addEventListener('pointerdown', onPointerDown, {passive:true});
+  canvas.addEventListener('pointermove', onPointerMove, {passive:true});
+  canvas.addEventListener('pointerup',   onPointerUp,   {passive:true});
+  canvas.addEventListener('pointerleave', function(e){ isDragging=false; pinchIds=[]; setHover(-1); }, {passive:true});
+  /* scroll-wheel zoom */
+  canvas.addEventListener('wheel', function(e){
+    e.preventDefault();
+    lastInteractTime = performance.now();   /* reset idle timer on scroll */
+    autoSpinBlend = 0;
+    var delta = e.deltaMode === 1 ? e.deltaY * 30 : (e.deltaMode === 2 ? e.deltaY * 300 : e.deltaY);
+    zoomTarget = Math.max(0.45, Math.min(2.5, zoomTarget + delta * 0.0008));
+  }, {passive:false});
+  lastInteractTime = performance.now();     /* start the idle clock */
+
+  sceneReady = true;
+  refreshSceneTheme();
+  requestAnimationFrame(loop);
+}
+
+function positionCameraDefault(){
+  camera.position.set(0, 5.6, 5.4);
+  camera.lookAt(0,0,0);
+}
+
+function onResize(){
+  if(!container) return;
+  var w = container.clientWidth, h = container.clientHeight;
+  if(w<2||h<2) return;
+  renderer.setSize(w,h,false);
+  camera.aspect = w/h;
+  camera.updateProjectionMatrix();
+}
+
+function buildBoard(){
+  boardGroup = new THREE.Group();
+  scene.add(boardGroup);
+
+  var baseGeo = new THREE.BoxGeometry(CELL*3+0.2, 0.22, CELL*3+0.2);
+  var baseMat = new THREE.MeshStandardMaterial({ color:0x1c222c, roughness:0.7, metalness:0.15 });
+  var base = new THREE.Mesh(baseGeo, baseMat);
+  base.position.y = -0.13;
+  base.userData.isBase = true;
+  boardGroup.add(base);
+
+  var lineMat = new THREE.MeshStandardMaterial({ color:0x2c3542, roughness:0.4, metalness:0.3, emissive:0x000000 });
+  var offsets = [-CELL/2, CELL/2];
+  offsets.forEach(function(o){
+    var vGeo = new THREE.BoxGeometry(0.06, 0.16, CELL*3);
+    var v = new THREE.Mesh(vGeo, lineMat.clone());
+    v.position.set(o, 0.0, 0);
+    v.userData.isLine = true;
+    boardGroup.add(v);
+    var hGeo = new THREE.BoxGeometry(CELL*3, 0.16, 0.06);
+    var h = new THREE.Mesh(hGeo, lineMat.clone());
+    h.position.set(0, 0.0, o);
+    h.userData.isLine = true;
+    boardGroup.add(h);
+  });
+
+  var cellGeo = new THREE.BoxGeometry(CELL*0.92, 0.05, CELL*0.92);
+  for(var r=0;r<3;r++){
+    for(var c=0;c<3;c++){
+      var idx = r*3+c;
+      var mat = new THREE.MeshStandardMaterial({ color:0x171c24, roughness:0.9, metalness:0.05, transparent:true, opacity:0.001 });
+      var m = new THREE.Mesh(cellGeo, mat);
+      m.position.set((c-1)*CELL, 0.02, (r-1)*CELL);
+      m.userData.index = idx;
+      m.userData.isCell = true;
+      boardGroup.add(m);
+      cellMeshes.push(m);
+    }
+  }
+
+  var hoverGeo = new THREE.BoxGeometry(CELL*0.86, 0.03, CELL*0.86);
+  var hoverMat = new THREE.MeshBasicMaterial({ color:0x00f0ff, transparent:true, opacity:0 });
+  hoverMesh = new THREE.Mesh(hoverGeo, hoverMat);
+  hoverMesh.position.y = 0.05;
+  boardGroup.add(hoverMesh);
+}
+
+function refreshSceneTheme(){
+  var name = SAVE.settings.theme;
+  var hx = getThemeHex(name);
+  boardGroup.children.forEach(function(child){
+    if(child.userData.isBase) child.material.color.set(hx.board);
+    if(child.userData.isLine) child.material.color.set(hx.line);
+    if(child.userData.isCell) child.material.color.set(hx.board);
+  });
+  accentLight.color.set(hx.accent);
+  if(ambientParticles) ambientParticles.material.color.set(hx.accent);
+  hoverMesh.material.color.set(hx.accent);
+  scene.background = null;
+  pieceMeshes.forEach(function(p, i){
+    if(p) colorPiece(p, game.board[i]);
+  });
+}
+
+function colorPiece(mesh, sym){
+  var theme = SAVE.settings ? SAVE.settings.theme : 'light';
+  var hx = getThemeHex(theme);
+  var col = sym==='X' ? (hx.x || '#ffffff') : (hx.o || '#ffffff');
+  if(!mesh) return;
+  mesh.traverse(function(o){
+    if(o && o.isMesh && o.material){
+      if(o.material.color) o.material.color.set(col);
+      if(theme === 'light'){
+        if(o.material.color) o.material.color.set(0x000000);
+        if(o.material.emissive) o.material.emissive.set(0x000000);
+        if(o.material.emissiveIntensity !== undefined) o.material.emissiveIntensity = 0;
+        o.material.roughness = 0.55;
+        o.material.metalness = 0.0;
+      } else if(theme === 'dark'){
+        if(o.material.color) o.material.color.set(0xffffff);
+        if(o.material.emissive) o.material.emissive.set(0xffffff);
+        if(o.material.emissiveIntensity !== undefined) o.material.emissiveIntensity = 0.8;
+        o.material.roughness = 0.15;
+        o.material.metalness = 0.5;
+      } else {
+        if(o.material.color) o.material.color.set(col);
+        if(o.material.emissive) o.material.emissive.set(col);
+        if(o.material.emissiveIntensity !== undefined) o.material.emissiveIntensity = 0.8;
+      }
+    }
+  });
+}
+
+function makeXMesh(){
+  var g = new THREE.Group();
+  var geo = new THREE.BoxGeometry(CELL*0.62, 0.14, 0.15);
+  var mat = new THREE.MeshStandardMaterial({ roughness:0.35, metalness:0.4 });
+  var b1 = new THREE.Mesh(geo, mat); b1.rotation.y = Math.PI/4; b1.position.y = 0.001;
+  var b2 = new THREE.Mesh(geo, mat.clone()); b2.rotation.y = -Math.PI/4; b2.position.y = -0.001;
+  g.add(b1); g.add(b2);
+  return g;
+}
+function makeOMesh(){
+  var geo = new THREE.TorusGeometry(0.34, 0.11, 20, 36);
+  var mat = new THREE.MeshStandardMaterial({ roughness:0.55, metalness:0.1 });
+  var m = new THREE.Mesh(geo, mat);
+  m.rotation.x = Math.PI/2;
+  var g = new THREE.Group(); g.add(m);
+  return g;
+}
+
+/* ==================================================
+   14. INPUT CONTROLLER
+   ================================================== */
+function getPointerNDC(e){
+  var rect = canvas.getBoundingClientRect();
+  var x = ((e.clientX-rect.left)/rect.width)*2-1;
+  var y = -((e.clientY-rect.top)/rect.height)*2+1;
+  return {x:x,y:y};
+}
+function raycastCell(e){
+  var p = getPointerNDC(e);
+  raycaster.setFromCamera(p, camera);
+  var hits = raycaster.intersectObjects(cellMeshes);
+  return hits.length ? hits[0].object.userData.index : -1;
+}
+function onPointerMove(e){
+  /* --- pinch-to-zoom: track two active pointers --- */
+  if(pinchIds.length === 2){
+    var touches = pinchIds.map(function(id){ return id === e.pointerId ? e : null; });
+    /* update stored position for this pointer */
+    for(var pi=0; pi<pinchIds.length; pi++){
+      if(pinchIds[pi] === e.pointerId) pinchIds['pos'+pi] = {x: e.clientX, y: e.clientY};
+    }
+    if(pinchIds['pos0'] && pinchIds['pos1']){
+      var dx = pinchIds['pos1'].x - pinchIds['pos0'].x;
+      var dy = pinchIds['pos1'].y - pinchIds['pos0'].y;
+      var dist = Math.sqrt(dx*dx + dy*dy);
+      if(pinchLastDist > 0){
+        var ratio = pinchLastDist / dist;          /* >1 = fingers closing = zoom in */
+        zoomTarget = Math.max(0.45, Math.min(2.5, zoomTarget * ratio));
+      }
+      pinchLastDist = dist;
+    }
+    return; /* don't rotate while pinching */
+  }
+
+  if(isDragging){
+    var dx = e.clientX - dragLastX;
+    var dy = e.clientY - dragLastY;
+    dragDeltaTotal += Math.abs(dx) + Math.abs(dy);
+    boardVelY = dx * 0.013;
+    boardVelX = dy * 0.009;
+    boardRotY += boardVelY;
+    boardRotX = Math.max(-0.48, Math.min(0.48, boardRotX + boardVelX));
+    dragLastX = e.clientX;
+    dragLastY = e.clientY;
+  }
+  /* only show hover highlight when NOT dragging */
+  if(e.pointerType==='mouse' && !isDragging){
+    var idx = raycastCell(e);
+    setHover(idx);
+  }
+}
+function setHover(idx){
+  if(idx===hoveredIndex) return;
+  hoveredIndex = idx;
+  var canPlace = idx>=0 && !game.board[idx] && !game.gameOver && isHumanTurn();
+  hoverMesh.material.opacity = canPlace ? 0.25 : 0;
+
+  while(hoverGhostGroup && hoverGhostGroup.children.length > 0){
+    var child = hoverGhostGroup.children[0];
+    hoverGhostGroup.remove(child);
+    if(child.geometry) child.geometry.dispose();
+    if(child.material) child.material.dispose();
+  }
+
+  if(canPlace){
+    var r = Math.floor(idx/3), c = idx%3;
+    var px = (c-1)*CELL, pz = (r-1)*CELL;
+    hoverMesh.position.set(px, 0.05, pz);
+    hoverGhostGroup.position.set(px, 0.18, pz);
+
+    var sym = game.current;
+    var hx = getThemeHex(SAVE.settings.theme);
+    var colHex = sym==='X' ? hx.x : hx.o;
+    var gMat = new THREE.MeshStandardMaterial({ color: colHex, transparent: true, opacity: 0.45, roughness: 0.3, metalness: 0.2 });
+
+    if(sym==='X'){
+      var g1 = new THREE.BoxGeometry(0.68, 0.12, 0.15);
+      var m1 = new THREE.Mesh(g1, gMat); m1.rotation.y = Math.PI/4; m1.position.y = 0.001;
+      var m2 = new THREE.Mesh(g1, gMat); m2.rotation.y = -Math.PI/4; m2.position.y = -0.001;
+      hoverGhostGroup.add(m1); hoverGhostGroup.add(m2);
+    } else {
+      var gTor = new THREE.TorusGeometry(0.3, 0.08, 16, 32);
+      var mTor = new THREE.Mesh(gTor, gMat); mTor.rotation.x = Math.PI/2;
+      hoverGhostGroup.add(mTor);
+    }
+  }
+}
+function isHumanTurn(){
+  if(game.mode==='local') return true;
+  return game.current === HUMAN;
+}
+function onPointerDown(e){
+  lastInteractTime = performance.now();  /* reset idle timer */
+  autoSpinBlend   = 0;                  /* kill auto-spin immediately */
+  /* --- pinch-to-zoom: register second finger --- */
+  if(pinchIds.length < 2){
+    var slot = pinchIds.length;
+    pinchIds.push(e.pointerId);
+    pinchIds['pos'+slot] = {x: e.clientX, y: e.clientY};
+    if(pinchIds.length === 2){
+      /* calculate initial distance */
+      var dx = pinchIds['pos1'].x - pinchIds['pos0'].x;
+      var dy = pinchIds['pos1'].y - pinchIds['pos0'].y;
+      pinchLastDist = Math.sqrt(dx*dx + dy*dy);
+      isDragging = false;  /* cancel single-finger drag */
+      return;
+    }
+  }
+  isDragging = true;
+  dragLastX = e.clientX;
+  dragLastY = e.clientY;
+  dragDeltaTotal = 0;
+  boardVelY = 0;
+  boardVelX = 0;
+  AudioMgr.unlock();
+}
+function onPointerUp(e){
+  /* remove from pinch tracking */
+  var pi = pinchIds.indexOf(e.pointerId);
+  if(pi !== -1){ pinchIds.splice(pi, 1); pinchLastDist = 0; }
+  if(!isDragging) return;
+  isDragging = false;
+
+  var isTap = dragDeltaTotal < 8;
+
+  /* --- double-tap detection: reset view --- */
+  if(isTap){
+    var tapNow = performance.now();
+    if(tapNow - lastTapTime < DBL_TAP_MS){
+      /* DOUBLE TAP — trigger smooth view reset */
+      viewReset = true;
+      /* snap Y to nearest clean full-rotation so it doesn't spin past */
+      viewResetTargetY = Math.round(boardRotY / (Math.PI * 2)) * Math.PI * 2;
+      boardVelY = 0;
+      boardVelX = 0;
+      autoSpinBlend = 0;
+      zoomTarget   = 1.0;
+      lastTapTime  = 0;          /* prevent triple-tap triggering again */
+      /* tiny visual pulse: briefly brighten accent light */
+      accentLight.intensity = 4;
+    } else {
+      lastTapTime = tapNow;
+    }
+  }
+
+  /* treat as a cell click only if the pointer barely moved (tap / click) */
+  if(isTap && !game.gameOver && isHumanTurn()){
+    var idx = raycastCell(e);
+    if(idx >= 0 && !game.board[idx]) makeMove(idx);
+  }
+  if(!isTap) setHover(-1);
+}
+
+/* ==================================================
+   15. ANIMATION SYSTEM (tween utility)
+   ================================================== */
+function addTween(obj, prop, to, duration, easeFn, onComplete){
+  tweens.push({ obj:obj, prop:prop, from: (typeof obj[prop]==='object'? cloneVec(obj[prop]) : obj[prop]), to:to, duration:duration, start:performance.now(), ease: easeFn||easeOutBack, onComplete:onComplete, isVec: typeof obj[prop]==='object' });
+}
+function cloneVec(v){ return {x:v.x,y:v.y,z:v.z}; }
+function easeOutBack(t){ var c1=1.70158, c3=c1+1; return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2); }
+function easeOutQuad(t){ return 1-(1-t)*(1-t); }
+function updateTweens(now){
+  for(var i=tweens.length-1;i>=0;i--){
+    var tw = tweens[i];
+    var t = Math.min(1, (now-tw.start)/tw.duration);
+    var e = tw.ease(t);
+    if(tw.isVec){
+      tw.obj[tw.prop].x = tw.from.x + (tw.to.x-tw.from.x)*e;
+     
 })();
