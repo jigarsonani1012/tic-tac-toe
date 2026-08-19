@@ -830,5 +830,392 @@ function updateTweens(now){
     var e = tw.ease(t);
     if(tw.isVec){
       tw.obj[tw.prop].x = tw.from.x + (tw.to.x-tw.from.x)*e;
-     
+      tw.obj[tw.prop].y = tw.from.y + (tw.to.y-tw.from.y)*e;
+      tw.obj[tw.prop].z = tw.from.z + (tw.to.z-tw.from.z)*e;
+    } else {
+      tw.obj[tw.prop] = tw.from + (tw.to-tw.from)*e;
+    }
+    if(t>=1){
+      tweens.splice(i,1);
+      if(tw.onComplete) tw.onComplete();
+    }
+  }
+}
+
+/* ==================================================
+   16. PARTICLE SYSTEM
+   ================================================== */
+function spawnParticles(position, colorHex, count, confetti){
+  var geo = new THREE.BufferGeometry();
+  var positions = new Float32Array(count*3);
+  var velocities = [];
+  for(var i=0;i<count;i++){
+    positions[i*3] = position.x;
+    positions[i*3+1] = position.y;
+    positions[i*3+2] = position.z;
+    var ang = Math.random()*Math.PI*2;
+    var speed = 0.8+Math.random()*1.6;
+    velocities.push({
+      x: Math.cos(ang)*speed*(confetti?0.6:1),
+      y: 1.2+Math.random()*2.2,
+      z: Math.sin(ang)*speed*(confetti?0.6:1)
+    });
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+  var mat = new THREE.PointsMaterial({ color: colorHex, size: confetti?0.09:0.07, transparent:true, opacity:1 });
+  var pts = new THREE.Points(geo, mat);
+  scene.add(pts);
+  particleSystems.push({ points:pts, velocities:velocities, life:0, maxLife: confetti?2.2:1.3 });
+}
+function updateParticles(dt){
+  for(var i=particleSystems.length-1;i>=0;i--){
+    var ps = particleSystems[i];
+    ps.life += dt;
+    var pos = ps.points.geometry.attributes.position.array;
+    for(var j=0;j<ps.velocities.length;j++){
+      var v = ps.velocities[j];
+      pos[j*3] += v.x*dt;
+      pos[j*3+1] += v.y*dt;
+      pos[j*3+2] += v.z*dt;
+      v.y -= 3.2*dt;
+    }
+    ps.points.geometry.attributes.position.needsUpdate = true;
+    ps.points.material.opacity = Math.max(0, 1-(ps.life/ps.maxLife));
+    if(ps.life>=ps.maxLife){
+      scene.remove(ps.points);
+      ps.points.geometry.dispose();
+      ps.points.material.dispose();
+      particleSystems.splice(i,1);
+    }
+  }
+}
+
+/* ==================================================
+   MAIN GAME LOOP
+   ================================================== */
+function loop(){
+  requestAnimationFrame(loop);
+  var now = performance.now();
+  var dt = Math.min(clock.getDelta(), 0.05);
+  var t = clock.elapsedTime;
+
+  updateTweens(now);
+  updateParticles(dt);
+  if(game.cameraShake > 0){
+    game.cameraShake -= dt * 1.5;
+    var shk = Math.max(0, game.cameraShake) * 0.18;
+    camera.position.x += (Math.random() - 0.5) * shk;
+    camera.position.y += (Math.random() - 0.5) * shk;
+  }
+  if(activeRockets.length > 0){
+    for(var ri = activeRockets.length - 1; ri >= 0; ri--){
+      var rkt = activeRockets[ri];
+      rkt.position.y += rkt.userData.vy * dt;
+      spawnParticles(rkt.position.clone(), new THREE.Color(rkt.userData.color), 3, false);
+      if(rkt.position.y >= 4.5){
+        spawnParticles(rkt.position.clone(), new THREE.Color(rkt.userData.color), 70, true);
+        if(boardGroup) boardGroup.remove(rkt);
+        disposeMesh(rkt);
+        activeRockets.splice(ri, 1);
+      }
+    }
+  }
+  if(laserScanMesh && laserScanMesh.userData.active){
+    laserScanMesh.userData.progress += dt * 5.2;
+    laserScanMesh.position.x = laserScanMesh.userData.progress;
+    if(laserScanMesh.position.x > 3.4){
+      boardGroup.remove(laserScanMesh);
+      disposeMesh(laserScanMesh);
+      laserScanMesh = null;
+    }
+  }
+  if(game.isShattered && shatteredPieces.length > 0){
+    shatteredPieces.forEach(function(child){
+      child.position.addScaledVector(child.userData.vel, dt);
+      child.userData.vel.y -= dt * 1.5;
+      child.rotation.x += child.userData.rotVel.x * dt;
+      child.rotation.y += child.userData.rotVel.y * dt;
+      child.rotation.z += child.userData.rotVel.z * dt;
+    });
+  }
+  if(victoryShockwaveMesh){
+    victoryShockwaveMesh.userData.scale += dt * 7.5;
+    victoryShockwaveMesh.userData.opacity -= dt * 0.9;
+    var sShk = victoryShockwaveMesh.userData.scale;
+    victoryShockwaveMesh.scale.set(sShk, sShk, sShk);
+    victoryShockwaveMesh.material.opacity = Math.max(0, victoryShockwaveMesh.userData.opacity);
+    if(victoryShockwaveMesh.userData.opacity <= 0){
+      boardGroup.remove(victoryShockwaveMesh);
+      disposeMesh(victoryShockwaveMesh);
+      victoryShockwaveMesh = null;
+    }
+  }
+  if(victoryCrownMesh){
+    victoryCrownMesh.rotation.y = t * 1.6;
+    victoryCrownMesh.position.y = 1.6 + Math.sin(t * 4) * 0.15;
+  }
+  if(winBeamMesh && winBeamMesh.material){
+    winBeamMesh.material.emissiveIntensity = 0.6 + Math.sin(t * 8) * 0.4;
+  }
+  if(ambientParticles){
+    /* auto-drift + parallax with board drag */
+    ambientParticles.rotation.y = t * 0.03 + boardRotY * 0.06;
+    ambientParticles.rotation.x = Math.sin(t * 0.02) * 0.03 + boardRotX * 0.04;
+    /* 🌊 speed-reactive size: stars swell when board spins fast */
+    var spinSpeed   = Math.abs(boardVelY);
+    var targetSize  = 0.08 * (1 + Math.min(1.5, spinSpeed * 12));
+    var currentSize = ambientParticles.material.size || 0.08;
+    ambientParticles.material.size += (targetSize - currentSize) * 0.08;
+    ambientParticles.material.needsUpdate = true;
+  }
+  if(hoverGhostGroup && hoveredIndex >= 0){
+    hoverGhostGroup.position.y = 0.18 + Math.sin(t * 5) * 0.03;
+  }
+
+  var reduced = SAVE.settings.reducedMotion;
+
+  /* --- auto-spin when idle --- */
+  var idleMs = now - lastInteractTime;
+  if(!isDragging && !reduced){
+    if(idleMs > AUTO_SPIN_DELAY){
+      /* ramp blend 0→1 over 2 seconds after delay expires */
+      autoSpinBlend = Math.min(1, autoSpinBlend + dt * 0.5);
+    } else {
+      autoSpinBlend = Math.max(0, autoSpinBlend - dt * 3); /* snap off fast */
+    }
+    /* blend auto-spin into the Y velocity */
+    var spinContrib = AUTO_SPIN_SPEED * autoSpinBlend * dt;
+    boardRotY += spinContrib;
+    /* also zero-out leftover inertia while spinning so it doesn't fight */
+    if(autoSpinBlend > 0.05){
+      boardVelY *= (1 - autoSpinBlend * 0.3);
+    }
+  } else if(isDragging){
+    autoSpinBlend = 0;   /* hard stop when user grabs the board */
+  }
+
+  /* --- drag-to-rotate: apply inertia when not dragging --- */
+  if(!isDragging){
+    boardVelY *= 0.88;  /* Y-axis friction */
+    boardVelX *= 0.88;  /* X-axis friction */
+
+    /* --- smooth view-reset animation (double-tap) --- */
+    if(viewReset){
+      var lerpSpeed = 0.09;
+      var dY = viewResetTargetY - boardRotY;
+      var dX = 0             - boardRotX;
+      boardRotY += dY * lerpSpeed;
+      boardRotX += dX * lerpSpeed;
+      /* done when close enough */
+      if(Math.abs(dY) < 0.001 && Math.abs(dX) < 0.001){
+        boardRotY = viewResetTargetY;
+        boardRotX = 0;
+        viewReset = false;
+      }
+    } else {
+      boardRotY += boardVelY;
+      boardRotX = Math.max(-0.48, Math.min(0.48, boardRotX + boardVelX));
+      /* gently re-centre vertical tilt when idle */
+      if(Math.abs(boardVelX) < 0.001) boardRotX += (0 - boardRotX) * 0.015;
+    }
+  }
+  if(boardGroup){
+    boardGroup.rotation.y = boardRotY;
+    boardGroup.rotation.x = boardRotX;
+  }
+
+  /* --- fixed camera with zoom --- */
+  zoomCurrent += (zoomTarget - zoomCurrent) * 0.1;   /* smooth lerp */
+  if(game.victoryOrbit){
+    game.victoryAngle = (game.victoryAngle || 0) + dt * 1.2;
+    var vR = 5.4 * zoomCurrent;
+    camera.position.x = Math.sin(game.victoryAngle) * vR;
+    camera.position.z = Math.cos(game.victoryAngle) * vR;
+    camera.position.y = (3.4 + Math.sin(game.victoryAngle * 0.5) * 0.5) * zoomCurrent;
+    camera.lookAt(0, 0.2, 0);
+  } else {
+    camera.position.set(0, 5.6 * zoomCurrent, 5.4 * zoomCurrent);
+    camera.lookAt(0, 0, 0);
+  }
+
+  accentLight.intensity = 1.2 + Math.sin(t*1.6)*0.25;
+
+  renderer.render(scene, camera);
+
+  perfFrames++;
+  if(now - perfLastCheck > 1000){
+    var fps = perfFrames*1000/(now-perfLastCheck);
+    perfFrames = 0; perfLastCheck = now;
+    if(fps < 30 && !lowPerfMode){
+      lowPerfMode = true;
+      renderer.setPixelRatio(1);
+    }
+  }
+}
+
+/* ==================================================
+   GAME FLOW
+   ================================================== */
+function resetBoardVisual(){
+  restoreBoardShatter();
+  game.victoryOrbit = false;
+  positionCameraDefault();
+  if(winBeamMesh){ boardGroup.remove(winBeamMesh); winBeamMesh = null; }
+  if(victoryCrownMesh){ boardGroup.remove(victoryCrownMesh); disposeMesh(victoryCrownMesh); victoryCrownMesh = null; }
+  if(victoryShockwaveMesh){ boardGroup.remove(victoryShockwaveMesh); disposeMesh(victoryShockwaveMesh); victoryShockwaveMesh = null; }
+  game.victoryOrbit = false;
+  positionCameraDefault();
+  pieceMeshes.forEach(function(p){ if(p){ boardGroup.remove(p); disposeMesh(p); } });
+  pieceMeshes = new Array(9).fill(null);
+  if(winBeamMesh){ boardGroup.remove(winBeamMesh); winBeamMesh = null; }
+  var svg = document.getElementById('win-line-svg'); if(svg) svg.style.display = 'none';
+  cellMeshes.forEach(function(m){ m.material.emissive && m.material.emissive.set(0x000000); });
+}
+function disposeMesh(g){
+  g.traverse(function(o){ if(o.isMesh){ o.geometry.dispose(); o.material.dispose(); } });
+}
+
+function newGame(mode, difficulty){
+  game.mode = mode;
+  game.difficulty = difficulty || 'medium';
+  game.board = new Array(9).fill(null);
+  if(mode === 'computer'){ game.current = Math.random() < 0.5 ? HUMAN : AI_SYM; } else { game.current = 'X'; }
+  game.gameOver = false;
+  game.winner = null;
+  game.winLine = null;
+  game.history = [];
+  game.inProgress = true;
+  resetBoardVisual();
+  showScreen('game-screen');
+  updateHUD();
+  updateHintBar();
+  saveSnapshot();
+  var streakEl = document.getElementById('streak-badge');
+  if(!streakEl){
+    streakEl = document.createElement('div');
+    streakEl.id = 'streak-badge';
+    streakEl.style.cssText = 'position:absolute; top:70px; left:50%; transform:translateX(-50%); font-size:11px; font-weight:700; color:var(--accent); letter-spacing:.08em; text-transform:uppercase; pointer-events:none; z-index:10; opacity:0.9; display:none;';
+    var gameScreen = document.getElementById('game-screen');
+    if(gameScreen) gameScreen.appendChild(streakEl);
+  }
+  if(streakEl){
+    if(SAVE.stats && SAVE.stats.streak > 0){
+      streakEl.textContent = '🔥 ' + SAVE.stats.streak + ' Win Streak';
+      streakEl.style.display = 'block';
+    } else {
+      streakEl.style.display = 'none';
+    }
+  }
+  announce('New game started. ' + (mode==='local'?'Local multiplayer.':'Versus computer, '+difficulty+' difficulty.') + ' ' + (mode==='computer' ? (game.current===HUMAN ? 'Your turn.' : 'Computer goes first.') : (game.playerNames[game.current] + ' starts.')));
+  if (mode === 'computer' && game.current === AI_SYM) {
+    setTimeout(function() {
+      var move = getAIMove(game.board, game.difficulty);
+      if(move !== -1) makeMove(move);
+    }, 600);
+  }
+}
+
+function resumeGame(){
+  var snap = SAVE.snapshot;
+  if(!snap) return;
+  game.mode = snap.mode; game.difficulty = snap.difficulty;
+  game.board = snap.board.slice(); game.current = snap.current;
+  game.history = snap.history.slice(); game.gameOver=false; game.winner=null; game.winLine=null;
+  game.playerNames = snap.playerNames || {X:'Player X', O:'Player O'};
+  if(snap.human) HUMAN = snap.human;
+  if(snap.aiSym) AI_SYM = snap.aiSym;
+  else if(game.mode === 'computer') {
+    if(game.playerNames.X === 'You') { HUMAN = 'X'; AI_SYM = 'O'; }
+    else if(game.playerNames.O === 'You') { HUMAN = 'O'; AI_SYM = 'X'; }
+  }
+  game.inProgress = true;
+  resetBoardVisual();
+  showScreen('game-screen');
+  game.board.forEach(function(sym, idx){ if(sym) placePieceVisual(idx, sym, true); });
+  updateHUD();
+  updateHintBar();
+  if(game.mode === 'computer' && game.current === AI_SYM){
+    setTimeout(function(){
+      if(game.gameOver || !game.inProgress) return;
+      var idx = getAIMove(game.board, game.difficulty);
+      if(idx>=0) makeMove(idx);
+    }, 450);
+  }
+}
+
+function makeMove(index){
+  if(game.board[index] || game.gameOver) return;
+  var sym = game.current;
+  game.board[index] = sym;
+  game.history.push({ index:index, player:sym });
+  placePieceVisual(index, sym, false);
+  AudioMgr.place(sym);
+  vibrate(15);
+  setHover(-1);
+
+  var res = checkWinner(game.board);
+  if(res){
+    endGame(res.player, res.line);
+    return;
+  }
+  if(isFull(game.board)){
+    endGame(null, null);
+    return;
+  }
+  game.current = sym==='X' ? 'O' : 'X';
+  updateHUD();
+  updateHintBar();
+  saveSnapshot();
+  announceTurn();
+
+  if(game.mode==='computer' || game.mode==='ai'){
+    if(game.current === AI_SYM){
+      setTimeout(function(){
+        if(game.gameOver) return;
+        var idx = getAIMove(game.board, game.difficulty);
+        if(idx>=0) makeMove(idx);
+      }, 420 + Math.random()*380);
+    }
+  }
+}
+
+function placePieceVisual(index, sym, instant){
+  var r = Math.floor(index/3), c = index%3;
+  var mesh = sym==='X' ? makeXMesh() : makeOMesh();
+  mesh.position.set((c-1)*CELL, instant?0.15:1.8, (r-1)*CELL);
+  mesh.scale.setScalar(instant?1:0.2);
+  colorPiece(mesh, sym);
+  boardGroup.add(mesh);
+  pieceMeshes[index] = mesh;
+  if(!instant){
+    addTween(mesh.position, 'y', 0.15, 480, easeOutBack);
+    tweenScalar(mesh.scale, 1, 420);
+  }
+}
+function tweenScalar(scaleObj, target, duration){
+  var start = performance.now();
+  var from = scaleObj.x;
+  function step(){
+    var now = performance.now();
+    var t = Math.min(1, (now-start)/duration);
+    var e = easeOutBack(t);
+    var v = from + (target-from)*e;
+    scaleObj.setScalar(v);
+    if(t<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+function spawnShockwave(colHex){
+  if(victoryShockwaveMesh){ boardGroup.remove(victoryShockwaveMesh); disposeMesh(victoryShockwaveMesh); victoryShockwaveMesh=null; }
+  var geo = new THREE.TorusGeometry(0.3, 0.05, 16, 48);
+  var mat = new THREE.MeshStandardMaterial({ color: colHex, emissive: colHex, emissiveIntensity: 1.4, transparent: true, opacity: 0.9 });
+  victoryShockwaveMesh = new THREE.Mesh(geo, mat);
+  victoryShockwaveMesh.rotation.x = Math.PI / 2;
+  victoryShockwaveMesh.position.set(0, 0.08, 0);
+  victoryShockwaveMesh.userData = { scale: 1, opacity: 0.9 };
+  if(boardGroup) boardGroup.add(victoryShockwaveMesh);
+}
+function spawn3DCrown(){
+  if(victoryCrownMesh){ boardGroup.remove(victoryCrownMesh); dispo
 })();

@@ -211,7 +211,120 @@
         <div class="switch" id="switch-voice"></div>
       </div>
       <div class="toggle-row" id="row-vibration">
-    
+        <div><div class="label">Vibration</div><div class="desc">Haptic feedback on mobile</div></div>
+        <div class="switch" id="switch-vibration"></div>
+      </div>
+      <div class="toggle-row" id="row-motion">
+        <div><div class="label">Reduced Motion</div><div class="desc">Calmer camera &amp; animations</div></div>
+        <div class="switch" id="switch-motion"></div>
+      </div>
+      <div style="margin-top: 16px; text-align: center; font-size: 11px; color: var(--text-dim); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 600;"><div style="width: 60%; height: 1px; background: linear-gradient(90deg, transparent 0%, var(--border) 50%, transparent 100%); opacity: 0.6; margin: 0 auto 10px auto;"></div>Made by Mind</div>
+    </div>
+    <div class="back-row" style="justify-content: center;">
+      <button class="btn" id="settings-back" style="width: auto; padding: 11px 36px;">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================================================
+     4. STATISTICS
+     ================================================== -->
+<div id="stats-screen" class="screen hidden screen-scroll">
+  <div class="menu-stack">
+    <div class="eyebrow">Statistics</div>
+    <div class="panel" id="stats-panel"></div>
+    <div class="back-row" style="justify-content: center; gap: 16px;">
+      <button class="btn btn-danger" id="stats-reset" style="width: auto; padding: 11px 24px;">Reset Stats</button>
+      <button class="btn" id="stats-back" style="width: auto; padding: 11px 36px;">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================================================
+     5. GAME HUD  +  6. THREE.JS CANVAS
+     ================================================== -->
+<div id="game-screen" class="screen hidden">
+  <div id="hud">
+    <button class="icon-btn" id="btn-menu" aria-label="Return to main menu" title="Main Menu" style="justify-self: start;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+        <polyline points="9 22 9 12 15 12 15 22"></polyline>
+      </svg>
+    </button>
+    <div id="turn-indicator">
+      <svg id="turn-piece" viewBox="0 0 24 24" fill="none"><path id="turn-piece-path" d="" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <div id="turn-text">-<span class="sub" id="turn-sub">&nbsp;</span></div>
+    </div>
+    <div id="scoreboard" style="display:none;">
+      <div class="score-chip"><div class="n" id="score-x">0</div><div class="l" id="label-x">X</div></div>
+      <div class="score-chip"><div class="n" id="score-d">0</div><div class="l">Draw</div></div>
+      <div class="score-chip"><div class="n" id="score-o">0</div><div class="l" id="label-o">O</div></div>
+    </div>
+    <div id="hud-actions">
+      <button class="icon-btn" id="btn-undo" aria-label="Undo last move" title="Undo">
+        <svg viewBox="0 0 24 24"><path d="M9 14 L4 9 L9 4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9 H14 a6 6 0 0 1 0 12 H8" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-restart" aria-label="Restart game" title="Restart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg></button>
+      <button class="icon-btn" id="btn-sound-quick" aria-label="Toggle sound" title="Sound">
+        <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-fullscreen" aria-label="Toggle fullscreen" title="Fullscreen">
+        <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="canvas-container">
+    <canvas id="three-canvas"></canvas>
+    <svg id="win-line-svg" style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:15; display:none;"><line id="win-line-path" x1="0" y1="0" x2="0" y2="0" stroke="#00f0ff" stroke-width="10" stroke-linecap="round" style="filter: drop-shadow(0 0 14px #00f0ff); transition: stroke-dashoffset 0.35s ease-out;" /></svg>
+    <div id="hint-bar">Tap a tile to place your mark</div>
+  </div>
+  <div id="status-live" role="status" aria-live="polite"></div>
+</div>
+
+<!-- ==================================================
+     7. DIALOGS
+     ================================================== -->
+<div id="win-modal" class="modal-backdrop hidden">
+  <div class="modal fade-up">
+    <div class="modal-icon" id="win-icon">
+      <svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" fill="none" stroke="var(--success)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div id="win-title">Player X Wins</div>
+    <div id="win-sub">A brilliant victory!</div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="btn-play-again">Play Again</button>
+      <button class="btn" id="btn-replay">Watch Replay</button>
+      <button class="btn btn-ghost" id="btn-win-menu">Main Menu</button>
+    </div>
+  </div>
+</div>
+
+<div id="confirm-modal" class="modal-backdrop hidden">
+  <div class="modal fade-up">
+    <div id="confirm-title" style="font-weight:800; font-size:18px; margin-bottom:8px;">Are you sure?</div>
+    <div id="confirm-sub" style="color:var(--text-dim); font-size:13px; margin-bottom:20px;">This action cannot be undone.</div>
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="confirm-yes">Confirm</button>
+      <button class="btn btn-ghost" id="confirm-no">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================================================
+     8. HIDDEN TEMPLATES (icon sprite defs)
+     ================================================== -->
+<svg style="display:none">
+  <symbol id="icon-x" viewBox="0 0 24 24"><path d="M6 6L18 18M18 6L6 18" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="icon-o" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" stroke-width="3"/></symbol>
+</svg>
+
+</div><!-- /#app -->
+
+<!-- CUSTOM THEME CREATOR MODAL -->
+<div id="custom-theme-modal" class="modal-backdrop hidden">
+  <div class="modal fade-up" style="max-width:420px; width:90%; color:var(--text);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <div style="font-family:var(--font-display); font-weight:800; font-size:18px; color:var(--text); display:flex; align-item
 </div>
 <script src="script.js"></script>
 </body>

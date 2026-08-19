@@ -187,4 +187,149 @@ body{
   font-weight:700; letter-spacing:.04em; white-space:nowrap;
 }
 #turn-piece{width:22px; height:22px; flex-shrink:0;}
-#turn-text{fo
+#turn-text{font-size:14px;}
+#turn-text .sub{display:block; font-size:10px; color:var(--text-dim); letter-spacing:.1em; text-transform:uppercase; font-weight:600;}
+#scoreboard{display:none;}
+.score-chip{display:none;}
+.score-chip .n{font-size:16px; font-weight:700;}
+.score-chip .l{font-size:9px; color:var(--text-dim); letter-spacing:.14em; text-transform:uppercase;}
+#hud-actions{display:flex; align-items:center; justify-content:flex-end; gap:6px;}
+#canvas-container{flex:1; width:100%; position:relative; touch-action:none;}
+#three-canvas{width:100%; height:100%; display:block;}
+#status-live{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);}
+#hint-bar{
+  position:absolute; left:0; right:0; bottom:10px; text-align:center;
+  font-size:11px; color:var(--text-dim); letter-spacing:.06em; pointer-events:none;
+  opacity:.8;
+}
+
+/* ==================================================
+   6. BUTTONS
+   ================================================== */
+button{font-family:inherit; cursor:pointer; border:none; outline:none; background:none; color:inherit;}
+.btn{
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  padding:13px 18px; border-radius:var(--radius-m);
+  font-size:14px; font-weight:600; letter-spacing:.03em;
+  background:var(--surface); border:1px solid var(--border); color:var(--text);
+  transition:transform var(--dur-fast) var(--ease), background var(--dur-fast), border-color var(--dur-fast);
+  width:100%;
+}
+.btn:hover{border-color:var(--accent);}
+.btn:active{transform:scale(.97);}
+.btn-primary{
+  background:linear-gradient(135deg, var(--accent), var(--accent2));
+  color:#0a0d12; border:none; font-weight:800;
+}
+body.theme-light .btn-primary{color:#ffffff; font-weight:800;} body.theme-dark .btn-primary{color:#000000; font-weight:800;} body.theme-blue .btn-primary{color:#ffffff; font-weight:800;} body.theme-glass .btn-primary{color:#fff;}
+.btn-ghost{background:transparent;}
+.btn-danger{color:var(--danger); border-color:var(--danger);}
+.btn-small{padding:8px 12px; font-size:12px; width:auto;}
+.icon-btn{
+  width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  background:var(--surface); border:1px solid var(--border); flex-shrink:0;
+}
+.icon-btn svg{width:18px; height:18px; stroke:var(--text); fill:none;}
+.icon-btn:hover{border-color:var(--accent);}
+.icon-btn:active{transform:scale(.92);}
+.icon-btn[disabled]{opacity:.35; pointer-events:none;}
+.toggle-row{display:flex; align-items:center; justify-content:space-between; padding:10px 2px; gap:12px;}
+.toggle-row .label{font-size:14px; font-weight:600;}
+.toggle-row .desc{font-size:11px; color:var(--text-dim); margin-top:2px;}
+.switch{width:44px; height:26px; border-radius:999px; background:var(--border); position:relative; flex-shrink:0; transition:background var(--dur-fast);}
+.switch::after{content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform var(--dur-fast) var(--ease); box-shadow:0 1px 3px rgba(0,0,0,.3);}
+.switch.on{background:var(--accent);}
+.switch.on::after{transform:translateX(18px);}
+body.theme-dark .switch.on::after{background:#000000;}
+
+.theme-swatch{
+  height:62px; border-radius:var(--radius-s); border:2px solid transparent; cursor:pointer;
+  display:flex; align-items:flex-end; padding:8px; font-size:9px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+  transition:transform var(--dur-fast), border-color var(--dur-fast); position:relative; overflow:hidden;
+}
+.theme-swatch.active{border-color:var(--accent); transform:scale(1.04);}
+.theme-swatch span{position:relative; z-index:2; text-shadow:0 1px 3px rgba(0,0,0,.6);}
+.back-row{display:flex; gap:10px; width:100%; margin-top:6px;}
+
+/* ==================================================
+   7. RESPONSIVE DESIGN
+   ================================================== */
+@media (max-width:600px){
+  .brand-title{font-size:24px;}
+  .panel{padding:16px;}
+  #hud{ padding: 8px 10px; }
+  .icon-btn{ width: 34px; height: 34px; }
+  .icon-btn svg{ width: 16px; height: 16px; }
+  #turn-piece{ width: 18px; height: 18px; }
+  #turn-indicator{ gap: 6px; }
+  #turn-text{ font-size: 12px; }
+  #turn-text .sub{ font-size: 9px; }
+}
+@media (max-width:400px){
+  #hud{ padding: 6px 8px; }
+  #turn-indicator{ gap: 4px; }
+  #turn-text{ font-size: 11px; }
+  .icon-btn{ width: 32px; height: 32px; }
+  #hud-actions{ gap: 3px; }
+  #turn-piece{ width: 16px; height: 16px; }
+}
+@media (max-height:560px){
+  .brandmark{margin-bottom:2px;}
+  .menu-stack{gap:14px;}
+}
+@media (orientation:landscape) and (max-height:480px){
+  #hud{padding:8px 12px;}
+}
+
+/* How to Play Clean Unified Styling */
+.htp-main-panel{
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 20px;
+  text-align: left;
+  width: 100%;
+  box-sizing: border-box;
+}
+.htp-section{
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.htp-sec-header{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.htp-sec-icon{
+  width: 17px;
+  height: 17px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.htp-sec-title{
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.htp-desc{
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  margin: 0;
+}
+.htp-desc strong{
+  color: var(--text);
+}
+.htp-divider{
+  width: 100%;
+  height: 1px;
+  background: var(--border);
+  opacity: 0.7;
+}
+.htp-win-samples{
+  display: grid;
+  grid-template-columns: r
