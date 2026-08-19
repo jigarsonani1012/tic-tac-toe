@@ -1217,5 +1217,325 @@ function spawnShockwave(colHex){
   if(boardGroup) boardGroup.add(victoryShockwaveMesh);
 }
 function spawn3DCrown(){
-  if(victoryCrownMesh){ boardGroup.remove(victoryCrownMesh); dispo
+  if(victoryCrownMesh){ boardGroup.remove(victoryCrownMesh); disposeMesh(victoryCrownMesh); victoryCrownMesh=null; }
+  var g = new THREE.Group();
+  var goldMat = new THREE.MeshStandardMaterial({ color:0xffd700, metalness:0.9, roughness:0.2, emissive:0x664400, emissiveIntensity:0.3 });
+  var ringGeo = new THREE.TorusGeometry(0.4, 0.07, 16, 32);
+  var ring = new THREE.Mesh(ringGeo, goldMat); ring.rotation.x = Math.PI / 2; g.add(ring);
+  for(var i=0; i<5; i++){
+    var angle = (i / 5) * Math.PI * 2;
+    var spikeGeo = new THREE.ConeGeometry(0.1, 0.4, 12);
+    var spike = new THREE.Mesh(spikeGeo, goldMat);
+    spike.position.set(Math.cos(angle) * 0.4, 0.2, Math.sin(angle) * 0.4);
+    g.add(spike);
+    var gemGeo = new THREE.SphereGeometry(0.06, 12, 12);
+    var gemMat = new THREE.MeshStandardMaterial({ color: 0x00ffff, emissive: 0x00ffff, emissiveIntensity: 0.8 });
+    var gem = new THREE.Mesh(gemGeo, gemMat);
+    gem.position.set(Math.cos(angle) * 0.4, 0.42, Math.sin(angle) * 0.4);
+    g.add(gem);
+  }
+  g.position.set(0, 1.6, 0);
+  victoryCrownMesh = g;
+  if(boardGroup) boardGroup.add(victoryCrownMesh);
+}
+function triggerBoardShatter(){
+  shatteredPieces = [];
+  if(!boardGroup) return;
+  boardGroup.children.forEach(function(child){
+    if(child === hoverMesh || child === hoverGhostGroup) return;
+    child.userData.origPos = child.position.clone();
+    child.userData.origRot = child.rotation.clone();
+    child.userData.vel = new THREE.Vector3(
+      (Math.random() - 0.5) * 3.5,
+      Math.random() * 2.5 + 1.2,
+      (Math.random() - 0.5) * 3.5
+    );
+    child.userData.rotVel = new THREE.Vector3(
+      (Math.random() - 0.5) * 4,
+      (Math.random() - 0.5) * 4,
+      (Math.random() - 0.5) * 4
+    );
+    shatteredPieces.push(child);
+  });
+  game.isShattered = true;
+}
+
+function restoreBoardShatter(){
+  game.isShattered = false;
+  shatteredPieces.forEach(function(child){
+    if(child.userData.origPos) child.position.copy(child.userData.origPos);
+    if(child.userData.origRot) child.rotation.copy(child.userData.origRot);
+  });
+  shatteredPieces = [];
+}
+function endGame(winnerSym, line){
+  game.victoryOrbit = false;
+  if(winnerSym && window.THREE){ triggerBoardShatter(); }
+  game.gameOver = true;
+  game.winner = winnerSym;
+  game.winLine = line;
+  game.inProgress = false;
+  SAVE.snapshot = null;
+  persist();
+
+  var hx = getThemeHex(SAVE.settings.theme);
+
+  if(line){
+    highlightLine(line);
+    var color = winnerSym==='X' ? hx.x : hx.o;
+    if(window.THREE && typeof spawnParticles === 'function'){
+      line.forEach(function(idx){
+        var r=Math.floor(idx/3), c=idx%3;
+        spawnParticles(new THREE.Vector3((c-1)*CELL, 0.4, (r-1)*CELL), new THREE.Color(color || '#00f0ff'), 26, false);
+      });
+      spawnParticles(new THREE.Vector3(0,1.6,0), new THREE.Color(hx.accent || '#00f0ff'), 60, true);
+    }
+  }
+
+  var resultForStats = winnerSym || 'draw';
+  if(typeof StatsMgr !== 'undefined') StatsMgr.record(game.mode, game.difficulty, resultForStats);
+
+  var isVsAI = (game.mode==='computer');
+  var perspectiveWin = winnerSym && (!isVsAI || winnerSym===HUMAN);
+  var perspectiveLose = winnerSym && isVsAI && winnerSym===AI_SYM;
+
+  if(typeof AudioMgr !== 'undefined'){
+    if(perspectiveLose) AudioMgr.lose();
+    else if(winnerSym) AudioMgr.win();
+    else AudioMgr.draw();
+  }
+
+  if(winnerSym) vibrate([30,40,30,40,60]); else vibrate(40);
+
+  updateHUD();
+  updateScoreboardChips();
+
+  setTimeout(function(){
+    try { showWinModal(winnerSym, isVsAI); } catch(err){ console.error("Win modal err:", err); }
+  }, 350);
+}
+
+function highlightLine(line){
+  var hx = getThemeHex(SAVE.settings.theme);
+  line.forEach(function(idx){
+    var mesh = pieceMeshes[idx];
+    if(!mesh) return;
+    mesh.traverse(function(o){
+      if(o.isMesh) o.material.emissiveIntensity = 1.1;
+    });
+    tweenPulse(mesh);
+  });
+}
+function tweenPulse(mesh){
+  var start = performance.now();
+  function step(){
+    var now = performance.now();
+    var t = (now-start)/1000;
+    var s = 1 + Math.sin(t*4)*0.08;
+    mesh.scale.setScalar(s);
+    mesh.rotation.y += 0.035;
+    if(game.gameOver && !game.replaying) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+function showWinModal(winnerSym, isVsAI){
+  var title = document.getElementById('win-title');
+  var sub = document.getElementById('win-sub');
+  var icon = document.getElementById('win-icon');
+  if(!winnerSym){
+    title.textContent = "It's a Draw";
+    sub.textContent = 'Nobody claimed the board.';
+    icon.style.background = 'rgba(255, 255, 255, 0.08)';
+    icon.style.borderColor = 'var(--text-dim)';
+    icon.innerHTML = '<svg viewBox="0 0 24 24" style="width:32px; height:32px;"><path d="M5 9h14M5 15h14" fill="none" stroke="var(--text-dim)" stroke-width="3.5" stroke-linecap="round"/></svg>';
+  } else if(isVsAI && winnerSym===AI_SYM){
+    title.textContent = 'Computer Wins';
+    sub.textContent = 'Better luck next round.';
+    icon.style.background = 'rgba(239, 68, 68, 0.15)';
+    icon.style.borderColor = 'var(--danger)';
+    icon.innerHTML = '<svg viewBox="0 0 24 24" style="width:32px; height:32px;"><path d="M18 6L6 18M6 6l12 12" fill="none" stroke="var(--danger)" stroke-width="3.5" stroke-linecap="round"/></svg>';
+  } else {
+    title.textContent = isVsAI ? 'You Win!' : (game.playerNames[winnerSym] + ' Wins!');
+    sub.textContent = 'A brilliant victory!';
+    icon.style.background = 'rgba(16, 185, 129, 0.15)';
+    icon.style.borderColor = 'var(--success)';
+    icon.innerHTML = '<svg viewBox="0 0 24 24" style="width:32px; height:32px;"><path d="M4 12.5l5 5L20 6" fill="none" stroke="var(--success)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  announce(title.textContent + '. ' + sub.textContent);
+  openModal('win-modal');
+}
+
+/* ==================================================
+   21. UNDO
+   ================================================== */
+function undo(){
+  if(game.history.length === 0) return;
+  if(game.mode === 'computer' && !game.history.some(function(h){ return h.player === HUMAN; })) return;
+
+  if(game.gameOver){
+    game.gameOver = false;
+    closeModal('win-modal');
+  }
+
+  if(game.mode === 'computer'){
+    while(game.history.length > 0){
+      var last = game.history.pop();
+      if(!last) break;
+      game.board[last.index] = null;
+      var mesh = pieceMeshes[last.index];
+      if(mesh){ boardGroup.remove(mesh); disposeMesh(mesh); pieceMeshes[last.index] = null; }
+      if(last.player === HUMAN){
+        game.current = HUMAN;
+        break;
+      }
+    }
+  } else {
+    var last = game.history.pop();
+    if(last){
+      game.board[last.index] = null;
+      var mesh = pieceMeshes[last.index];
+      if(mesh){ boardGroup.remove(mesh); disposeMesh(mesh); pieceMeshes[last.index] = null; }
+      game.current = last.player;
+    }
+  }
+
+  AudioMgr.undo();
+  vibrate(12);
+  updateHUD();
+  updateHintBar();
+  saveSnapshot();
+  announce('Move undone.');
+}
+
+/* ==================================================
+   20. REPLAY
+   ================================================== */
+function replay(){
+  closeModal('win-modal');
+  var moves = game.history.slice();
+  game.replaying = true;
+  setHover(-1);
+  var pieceEl = document.getElementById('turn-piece');
+  if(pieceEl){
+    pieceEl.style.display = 'inline-block';
+    pieceEl.innerHTML = '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M3 3v5h5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+    pieceEl.style.color = 'var(--accent)';
+  }
+  updateHUD();
+  resetBoardVisual();
+  var b = new Array(9).fill(null);
+  var i = 0;
+  document.getElementById('turn-text').innerHTML = 'Watching<span class="sub">REPLAY</span>';
+  function step(){
+    if(i>=moves.length){
+      game.replaying = false;
+      if(pieceEl) pieceEl.style.display = "block";
+      updateHUD();
+      setTimeout(function(){ showWinModal(game.winner, game.mode==='computer'); }, 500);
+      return;
+    }
+    var mv = moves[i];
+    b[mv.index] = mv.player;
+    placePieceVisual(mv.index, mv.player, false);
+    AudioMgr.place(mv.player);
+    i++;
+    setTimeout(step, 560);
+  }
+  setTimeout(step, 300);
+}
+
+/* ==================================================
+   22. UI MANAGER
+   ================================================== */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(function(s){ s.classList.add('hidden'); });
+  document.getElementById(id).classList.remove('hidden');
+}
+function openModal(id){
+  var el = document.getElementById(id);
+  if(!el) return;
+  el.classList.remove('hidden');
+  el.style.display = 'flex';
+  el.style.opacity = '1';
+  el.style.pointerEvents = 'auto';
+}
+function closeModal(id){
+  var el = document.getElementById(id);
+  if(!el) return;
+  el.classList.add('hidden');
+  el.style.display = 'none';
+  el.style.opacity = '0';
+  el.style.pointerEvents = 'none';
+}
+function announce(text){
+  document.getElementById('status-live').textContent = text;
+}
+function announceTurn(){
+  var who;
+  if(game.mode==='computer'){
+    who = game.current===HUMAN ? 'Your turn' : "Computer's turn";
+  } else {
+    who = game.playerNames[game.current] + "'s turn";
+  }
+  announce(who);
+  /* Do not speak "Computer's turn" because AI responds quickly */
+  if(game.mode === 'computer' && game.current !== HUMAN) return;
+  SpeechMgr.speak(who);
+}
+function updateQuickSoundBtn(){
+  var btn = document.getElementById('btn-sound-quick');
+  if(!btn) return;
+  var soundOn = SAVE.settings.sound;
+  if(soundOn){
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M11 5L6 9H2v6h4l5 4V5z" stroke-width="2" stroke-linejoin="round"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" stroke-width="2" stroke-linecap="round"/></svg>';
+    btn.style.opacity = '1';
+    btn.title = 'Sound: On';
+  } else {
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M11 5L6 9H2v6h4l5 4V5z" stroke-width="2" stroke-linejoin="round"/><line x1="22" y1="9" x2="16" y2="15" stroke-width="2" stroke-linecap="round"/><line x1="16" y1="9" x2="22" y2="15" stroke-width="2" stroke-linecap="round"/></svg>';
+    btn.style.opacity = '0.4';
+    btn.title = 'Sound: Off';
+  }
+}
+function updateHUD(){
+  updateQuickSoundBtn();
+  var hudActions = document.getElementById('hud-actions');
+  var btnMenu = document.getElementById('btn-menu');
+  var btnUndo = document.getElementById('btn-undo');
+  var btnRestart = document.getElementById('btn-restart');
+
+  if(game.replaying){
+    if(btnUndo) btnUndo.disabled = true;
+    if(btnRestart) btnRestart.disabled = true;
+    if(btnMenu) btnMenu.disabled = true;
+    if(hudActions) hudActions.style.display = 'none';
+    if(btnMenu) btnMenu.style.visibility = 'hidden';
+    return;
+  } else {
+    if(btnMenu) { btnMenu.disabled = false; btnMenu.style.visibility = 'visible'; }
+    if(hudActions) hudActions.style.display = 'flex';
+  }
+  updateQuickSoundBtn();
+  var pieceEl = document.getElementById('turn-piece');
+  if(pieceEl && !game.replaying) pieceEl.style.display = 'block';
+  var textEl = document.getElementById('turn-text');
+  var hx = getThemeHex(SAVE.settings.theme);
+  if(game.current==='X'){
+    pieceEl.innerHTML = '<path d="M4 4L20 20M20 4L4 20" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"/>';
+    pieceEl.style.color = hx.x; 
+  } else {
+    pieceEl.innerHTML = '<circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="3" fill="none"/>';
+    pieceEl.style.color = hx.o;
+  }
+  var who = game.mode==='computer' ? (game.current===HUMAN?'Your':"Computer's") : (game.playerNames[game.current] + "'s");
+  textEl.innerHTML = who + ' Turn';
+  if(game.mode === 'computer'){
+    document.getElementById('btn-undo').disabled = !game.history.some(function(h){ return h.player === HUMAN; });
+  } else {
+    document.getElementById('btn-undo').disabled = game.history.length === 0;
+  }
+  document.getElementById('btn-restart').disabled = game.history.length===0;
+  
+  updateScoreboardChips();
+}
 })();
