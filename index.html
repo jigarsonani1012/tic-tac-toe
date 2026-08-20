@@ -324,7 +324,41 @@
 <div id="custom-theme-modal" class="modal-backdrop hidden">
   <div class="modal fade-up" style="max-width:420px; width:90%; color:var(--text);">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-      <div style="font-family:var(--font-display); font-weight:800; font-size:18px; color:var(--text); display:flex; align-item
+      <div style="font-family:var(--font-display); font-weight:800; font-size:18px; color:var(--text); display:flex; align-items:center; gap:6px;">
+        <svg viewBox="0 0 24 24" style="width:18px; height:18px; stroke:currentColor; stroke-width:2; fill:none; stroke-linecap:round; stroke-linejoin:round;"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+        <span>Custom Theme Studio</span>
+      </div>
+      <button class="icon-btn" id="btn-close-custom-modal" aria-label="Close" style="color:var(--text); border-color:var(--border);">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div style="font-size:12px; color:var(--text-dim); margin-bottom:16px; text-align:left;">Customize your 3D board, grid lines, pieces, and background colors:</div>
+    
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px;">
+      <div style="background:var(--surface); padding:8px 12px; border-radius:var(--radius-s); border:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+        <span style="font-size:12px; font-weight:700; color:var(--text);">3D Board</span>
+        <input type="color" id="picker-board" value="#0e1116" style="width:34px; height:28px; border:1px solid var(--border); border-radius:4px; cursor:pointer; background:none;">
+      </div>
+      <div style="background:var(--surface); padding:8px 12px; border-radius:var(--radius-s); border:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+        <span style="font-size:12px; font-weight:700; color:var(--text);">Grid Lines (#)</span>
+        <input type="color" id="picker-line" value="#00f0ff" style="width:34px; height:28px; border:1px solid var(--border); border-radius:4px; cursor:pointer; background:none;">
+      </div>
+      <div style="background:var(--surface); padding:8px 12px; border-radius:var(--radius-s); border:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+        <span style="font-size:12px; font-weight:700; color:var(--text);">Player X</span>
+        <input type="color" id="picker-x" value="#00f0ff" style="width:34px; height:28px; border:1px solid var(--border); border-radius:4px; cursor:pointer; background:none;">
+      </div>
+      <div style="background:var(--surface); padding:8px 12px; border-radius:var(--radius-s); border:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+        <span style="font-size:12px; font-weight:700; color:var(--text);">Player O</span>
+        <input type="color" id="picker-o" value="#ff2fd0" style="width:34px; height:28px; border:1px solid var(--border); border-radius:4px; cursor:pointer; background:none;">
+      </div>
+      <div style="background:var(--surface); padding:8px 12px; border-radius:var(--radius-s); border:1px solid var(--border); grid-column:span 2; display:flex; align-items:center; justify-content:space-between;">
+        <span style="font-size:12px; font-weight:700; color:var(--text);">Background Void</span>
+        <input type="color" id="picker-bg" value="#050609" style="width:34px; height:28px; border:1px solid var(--border); border-radius:4px; cursor:pointer; background:none;">
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="btn-save-custom-modal" style="width:100%;"
 </div>
 <script src="script.js"></script>
 </body>

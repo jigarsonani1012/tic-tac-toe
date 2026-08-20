@@ -1538,4 +1538,187 @@ function updateHUD(){
   
   updateScoreboardChips();
 }
+function updateScoreboardChips(){
+  document.getElementById('score-x').textContent = SAVE.session.x;
+  document.getElementById('score-o').textContent = SAVE.session.o;
+  document.getElementById('score-d').textContent = SAVE.session.draw;
+}
+function updateHintBar(){
+  var hint = document.getElementById('hint-bar');
+  if(game.mode==='computer' && game.current===AI_SYM){
+    hint.textContent = 'Computer is thinking…';
+  } else {
+    hint.textContent = 'Tap a tile to place your mark';
+  }
+}
+function vibrate(pattern){
+  if(SAVE.settings.vibration && 'vibrate' in navigator){
+    try{ navigator.vibrate(pattern); }catch(e){}
+  }
+}
+
+/* ==================================================
+   EVENT WIRING
+   ================================================== */
+function initSwitch(id, key){
+  var el = document.getElementById(id);
+  function render(){ el.classList.toggle('on', !!SAVE.settings[key]); if(key==='sound') updateQuickSoundBtn(); }
+  render();
+  el.addEventListener('click', function(){
+    SAVE.settings[key] = !SAVE.settings[key];
+    render();
+    persist();
+    if(key==='reducedMotion'){ /* applied live in loop */ }
+    AudioMgr.click();
+  });
+}
+
+function bindEvents(){
+  document.getElementById('btn-new-game').addEventListener('click', function(){ showScreen('mode-screen'); document.getElementById('opponent-section').style.display='flex'; document.getElementById('difficulty-panel').classList.add('hidden'); document.getElementById('local-names-panel').classList.add('hidden'); });
+  document.getElementById('btn-continue').addEventListener('click', function(){ resumeGame(); });
+  document.getElementById('btn-how-to-play').addEventListener('click', function(){ showScreen('how-to-play-screen'); });
+  document.getElementById('htp-back').addEventListener('click', function(){ showScreen('main-menu'); refreshContinueVisibility(); });
+  document.getElementById('btn-settings').addEventListener('click', function(){ showScreen('settings-screen'); });
+  document.getElementById('btn-stats').addEventListener('click', function(){ StatsMgr.render(); showScreen('stats-screen'); });
+
+  document.getElementById('mode-local').addEventListener('click', function(){ document.getElementById('opponent-section').style.display='none'; document.getElementById('local-names-panel').classList.remove('hidden'); document.getElementById('name-x').value=''; document.getElementById('name-o').value=''; });
+  document.getElementById('mode-computer').addEventListener('click', function(){ document.getElementById('opponent-section').style.display='none'; document.getElementById('difficulty-panel').classList.remove('hidden'); chosenDiff = 'easy'; chosenSide = 'X'; document.querySelectorAll('.diff-btn').forEach(function(x){ x.classList.toggle('btn-primary', x.dataset.diff === 'easy'); }); document.querySelectorAll('.side-btn').forEach(function(x){ x.classList.toggle('btn-primary', x.dataset.side === 'X'); }); })
+  document.getElementById('mode-back').addEventListener('click', function(){ 
+    if(!document.getElementById('difficulty-panel').classList.contains('hidden')){
+      document.getElementById('difficulty-panel').classList.add('hidden');
+      document.getElementById('opponent-section').style.display='flex';
+    } else if(!document.getElementById('local-names-panel').classList.contains('hidden')){
+      document.getElementById('local-names-panel').classList.add('hidden');
+      document.getElementById('opponent-section').style.display='flex';
+    } else {
+      showScreen('main-menu'); refreshContinueVisibility(); 
+    }
+  });
+  var chosenDiff = 'easy';
+  document.querySelectorAll('.diff-btn').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('.diff-btn').forEach(function(x){ x.classList.remove('btn-primary'); });
+      b.classList.add('btn-primary');
+      chosenDiff = b.dataset.diff;
+    });
+  });
+  var chosenSide = 'X';
+  document.querySelectorAll('.side-btn').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('.side-btn').forEach(function(x){ x.classList.remove('btn-primary'); });
+      b.classList.add('btn-primary');
+      chosenSide = b.dataset.side;
+    });
+  });
+  
+  function launchAiGame(){
+    if(chosenSide === 'X') { HUMAN = 'X'; AI_SYM = 'O'; game.playerNames={X:'You', O:'Computer'}; }
+    else { HUMAN = 'O'; AI_SYM = 'X'; game.playerNames={X:'Computer', O:'You'}; }
+    newGame('computer', chosenDiff);
+  }
+
+  document.getElementById('btn-start-ai').addEventListener('click', function(){
+    if(chosenDiff === 'impossible'){
+      openModal('impossible-warning-modal');
+    } else {
+      launchAiGame();
+    }
+  });
+
+  var btnConfirmImp = document.getElementById('btn-confirm-impossible');
+  if(btnConfirmImp) btnConfirmImp.addEventListener('click', function(){
+    closeModal('impossible-warning-modal');
+    var titleEl = document.getElementById('imp-second-title');
+    if(chosenSide === 'X'){
+      if(titleEl) {
+        titleEl.textContent = 'Are you SURE you want to play with X?!';
+      }
+    } else {
+      if(titleEl) {
+        titleEl.innerHTML = 'Avoiding X?<br><span style="font-size:15px; font-weight:600; color:var(--text-dim); display:block; margin-top:8px;">Are you sure you want to go with O?</span>';
+      }
+    }
+    openModal('impossible-second-warning-modal');
+  });
+
+  var btnCancelImp = document.getElementById('btn-cancel-impossible');
+  if(btnCancelImp) btnCancelImp.addEventListener('click', function(){
+    closeModal('impossible-warning-modal');
+    chosenDiff = 'medium';
+    document.querySelectorAll('.diff-btn').forEach(function(x){ x.classList.toggle('btn-primary', x.dataset.diff === 'medium'); });
+  });
+
+  var btnConfirmImpFinal = document.getElementById('btn-confirm-impossible-final');
+  if(btnConfirmImpFinal) btnConfirmImpFinal.addEventListener('click', function(){
+    closeModal('impossible-second-warning-modal');
+    launchAiGame();
+  });
+
+  var btnCancelImpFinal = document.getElementById('btn-cancel-impossible-final');
+  if(btnCancelImpFinal) btnCancelImpFinal.addEventListener('click', function(){
+    closeModal('impossible-second-warning-modal');
+    chosenDiff = 'medium';
+    document.querySelectorAll('.diff-btn').forEach(function(x){ x.classList.toggle('btn-primary', x.dataset.diff === 'medium'); });
+  });
+  document.getElementById('btn-start-local').addEventListener('click', function(){ 
+    var ix = document.getElementById('name-x'), io = document.getElementById('name-o');
+    var nx = ix.value.trim().slice(0, 10), no = io.value.trim().slice(0, 10);
+    if(nx) nx = nx.charAt(0).toUpperCase() + nx.slice(1);
+    if(no) no = no.charAt(0).toUpperCase() + no.slice(1);
+    var valid = true;
+    if(nx.length < 2 || nx.length > 10) { ix.style.borderColor = 'var(--danger)'; valid = false; } else { ix.style.borderColor = ''; }
+    if(no.length < 2 || no.length > 10) { io.style.borderColor = 'var(--danger)'; valid = false; } else { io.style.borderColor = ''; }
+    
+    var err = document.getElementById('name-error');
+    if(!valid) { err.style.display = 'block'; return; }
+    err.style.display = 'none';
+    
+    game.playerNames = { X: nx, O: no };
+    newGame('local'); 
+  });
+
+  document.getElementById('name-x').addEventListener('input', function(){ 
+    this.style.borderColor=''; 
+    if(!document.getElementById('name-o').style.borderColor) document.getElementById('name-error').style.display='none'; 
+  });
+  document.getElementById('name-o').addEventListener('input', function(){ 
+    this.style.borderColor=''; 
+    if(!document.getElementById('name-x').style.borderColor) document.getElementById('name-error').style.display='none'; 
+  });
+
+  document.getElementById('settings-back').addEventListener('click', function(){ showScreen('main-menu'); refreshContinueVisibility(); });
+  document.getElementById('stats-back').addEventListener('click', function(){ showScreen('main-menu'); refreshContinueVisibility(); });
+  document.getElementById('stats-reset').addEventListener('click', function(){
+    requestConfirm('Reset statistics?', 'All win/loss records will be cleared.', function(){
+      SAVE.stats = defaultSave().stats;
+      SAVE.session = defaultSave().session;
+      persist();
+      StatsMgr.render();
+      updateScoreboardChips();
+    });
+  });
+
+  initSwitch('switch-sound','sound');
+  initSwitch('switch-voice','voice');
+  var isMobileDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if (!isMobileDevice) {
+    var vibRow = document.getElementById('row-vibration');
+    if (vibRow) vibRow.style.display = 'none';
+  }
+  initSwitch('switch-vibration','vibration');
+  initSwitch('switch-motion','reducedMotion');
+
+  document.getElementById('btn-undo').addEventListener('click', undo);
+  document.getElementById('btn-restart').addEventListener('click', function(){
+    if(game.history.length === 0) return;
+    if(game.gameOver){
+      newGame(game.mode, game.difficulty);
+    } else {
+      requestConfirm('Restart this game?', 'Current progress will be cleared.', function(){
+        newGame(game.mode, game.difficulty);
+      });
+    }
+  });
+  document.getElementById('btn-sound-quick').addEventListener('click', function(){
+    SAVE.settings.sound = !SAVE.settings.
 })();
