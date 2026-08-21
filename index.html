@@ -358,8 +358,47 @@
     </div>
 
     <div class="modal-actions">
-      <button class="btn btn-primary" id="btn-save-custom-modal" style="width:100%;"
+      <button class="btn btn-primary" id="btn-save-custom-modal" style="width:100%;">Done / Save</button>
+    </div>
+  </div>
 </div>
-<script src="script.js"></script>
+
+
+<!-- FUNNY IMPOSSIBLE COMPUTER WARNING MODAL -->
+<div id="impossible-warning-modal" class="modal-backdrop hidden">
+  <div class="modal fade-up" style="max-width:380px; text-align:center;">
+    <div class="modal-icon" style="background:rgba(239, 68, 68, 0.15); border-color:var(--danger); font-size:28px;">
+      🤖
+    </div>
+    <div style="font-family:var(--font-display); font-size:22px; font-weight:800; margin-bottom:8px; color:var(--text);">Are You Seriously Sure?!</div>
+    <div style="font-size:13px; color:var(--text-dim); margin-bottom:20px; line-height:1.5;">
+      Impossible Computer never makes mistakes! The best you can get is a draw. Are you sure you want to play? 💀
+    </div>
+    <div class="modal-actions" style="display:flex; flex-direction:column; gap:8px;">
+      <button class="btn btn-primary btn-danger" id="btn-confirm-impossible" style="width:100%;">Let Me Suffer! 🔥</button>
+      <button class="btn" id="btn-cancel-impossible" style="width:100%;">I'm Scared, Go Easy 🏃</button>
+    </div>
+  </div>
+</div>
+
+<!-- SECOND FUNNY IMPOSSIBLE CONFIRMATION MODAL -->
+<div id="impossible-second-warning-modal" class="modal-backdrop hidden">
+  <div class="modal fade-up" style="max-width:380px; text-align:center;">
+    <div class="modal-icon" style="background:rgba(239, 68, 68, 0.15); border-color:var(--danger); font-size:28px;">
+      💀
+    </div>
+    <div id="imp-second-title" style="font-family:var(--font-display); font-size:20px; font-weight:800; margin-bottom:20px; color:var(--text); line-height:1.4;">Are you SURE you want to play with X?!</div>
+    <div class="modal-actions" style="display:flex; flex-direction:column; gap:8px;">
+      <button class="btn btn-primary btn-danger" id="btn-confirm-impossible-final" style="width:100%;">Yes</button>
+      <button class="btn" id="btn-cancel-impossible-final" style="width:100%;">No</button>
+    </div>
+  </div>
+</div>
+
+  <!-- External Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <!-- Main Game Script -->
+  <script src="script.js"></script>
 </body>
 </html>

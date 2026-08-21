@@ -1720,5 +1720,104 @@ function bindEvents(){
     }
   });
   document.getElementById('btn-sound-quick').addEventListener('click', function(){
-    SAVE.settings.sound = !SAVE.settings.
+    SAVE.settings.sound = !SAVE.settings.sound; persist();
+    document.getElementById('switch-sound').classList.toggle('on', SAVE.settings.sound);
+    updateQuickSoundBtn();
+    if(SAVE.settings.sound) AudioMgr.click();
+  });
+  document.getElementById('btn-fullscreen').addEventListener('click', function(){
+    if(!document.fullscreenElement){ document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(function(){}); }
+    else { document.exitFullscreen && document.exitFullscreen(); }
+  });
+  document.getElementById('btn-menu').addEventListener('click', function(){
+    requestConfirm('Leave game?', 'Are you sure you want to leave?', function(){
+      game.inProgress=false; SAVE.snapshot=null; persist();
+      showScreen('main-menu'); refreshContinueVisibility();
+    });
+  });
+
+  document.getElementById('btn-play-again').addEventListener('click', function(){
+    closeModal('win-modal');
+    newGame(game.mode, game.difficulty);
+  });
+  document.getElementById('btn-replay').addEventListener('click', replay);
+  document.getElementById('btn-win-menu').addEventListener('click', function(){
+    closeModal('win-modal');
+    showScreen('main-menu');
+    refreshContinueVisibility();
+  });
+
+  document.getElementById('confirm-yes').addEventListener('click', function(){
+    var cb = pendingConfirm; closeModal('confirm-modal'); pendingConfirm=null;
+    if(cb) cb();
+  });
+  document.getElementById('confirm-no').addEventListener('click', function(){ closeModal('confirm-modal'); pendingConfirm=null; });
+
+  window.addEventListener('keydown', function(e){
+    if(document.getElementById('game-screen').classList.contains('hidden')) return;
+    var map = {'7':0,'8':1,'9':2,'4':3,'5':4,'6':5,'1':6,'2':7,'3':8};
+    if(map.hasOwnProperty(e.key)){
+      var idx = map[e.key];
+      if(isHumanTurn() && !game.board[idx] && !game.gameOver) makeMove(idx);
+    }
+    if(e.key==='Escape'){ document.getElementById('btn-menu').click(); }
+    if(e.key.toLowerCase()==='u'){ undo(); }
+  });
+}
+
+function requestConfirm(title, sub, cb){
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-sub').textContent = sub;
+  pendingConfirm = cb;
+  openModal('confirm-modal');
+}
+function refreshContinueVisibility(){
+  var btn = document.getElementById('btn-continue');
+  btn.style.display = 'none';
+}
+
+/* ==================================================
+   BOOT SEQUENCE
+   ================================================== */
+function boot(){
+  SAVE = loadSave();
+  document.body.className = 'theme-' + SAVE.settings.theme;
+  buildThemeGrid();
+  bindEvents();
+  refreshContinueVisibility();
+
+  var fill = document.getElementById('loader-fill');
+  var label = document.getElementById('loader-label');
+  var pct = 0;
+  var iv = setInterval(function(){
+    pct = Math.min(96, pct + (6+Math.random()*10));
+    fill.style.width = pct+'%';
+  }, 90);
+
+  function finishLoad(){
+    clearInterval(iv);
+    fill.style.width = '100%';
+    label.textContent = 'Ready';
+    try{ initScene(); }catch(e){ console.error(e); }
+    setTimeout(function(){
+      showScreen('main-menu');
+    }, 420);
+  }
+
+  if(window.THREE){
+    setTimeout(finishLoad, 700);
+  } else {
+    var check = setInterval(function(){
+      if(window.THREE){ clearInterval(check); finishLoad(); }
+    }, 60);
+    setTimeout(function(){ clearInterval(check); if(!sceneReady){ label.textContent='Engine unavailable'; } }, 6000);
+  }
+}
+
+if(document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded', boot);
+} else {
+  boot();
+}
+
 })();
